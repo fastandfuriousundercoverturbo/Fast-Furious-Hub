@@ -1,0 +1,89 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() { return request.auth != null; }
+    
+    // We consider the user Admin if they are signed in and their uid is stored in the database as an admin, OR they are omergilboapc@gmail.com
+    function isAdmin() {
+      return isSignedIn() && (
+        request.auth.token.email == "omergilboapc@gmail.com" ||
+        request.auth.token.email == "fastandfuriousundercoverturbo@gmail.com" ||
+        (exists(/databases/$(database)/documents/users/$(request.auth.uid)) && 
+         get(/databases/$(database)/documents/users/$(request.auth.uid)).data.isAdmin == true)
+      );
+    }
+    
+    function isValidId(id) { 
+      return id is string && id.size() > 0 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$'); 
+    }
+    function incoming() { return request.resource.data; }
+    function existing() { return resource.data; }
+
+    function isValidMovie(data) {
+      return data.size() >= 4 && data.size() <= 8
+        && data.title is string && data.title.size() > 0 && data.title.size() <= 200
+        && data.year is number
+        && data.plot is string && data.plot.size() > 0 && data.plot.size() <= 2000
+        && data.image is string && data.image.size() > 0 && data.image.size() <= 500
+        && data.get('director', '') is string
+        && (data.get('createdAt', request.time) == request.time || data.get('createdAt', existing().get('createdAt', null)) == existing().get('createdAt', null))
+        && data.get('updatedAt', request.time) == request.time;
+    }
+    
+    function isValidCrewMember(data) {
+      return data.size() >= 5 && data.size() <= 17
+        && data.name is string && data.name.size() > 0 && data.name.size() <= 100
+        && data.role is string && data.role.size() > 0 && data.role.size() <= 100
+        && data.car is string && data.car.size() > 0 && data.car.size() <= 150
+        && data.quote is string && data.quote.size() > 0 && data.quote.size() <= 500
+        && data.image is string && data.image.size() > 0 && data.image.size() <= 500
+        && data.get('actor', '') is string
+        && data.get('firstAppearance', '') is string
+        && data.get('bio', '') is string
+        && data.get('relationships', []) is list
+        && data.get('vehicles', []) is list
+        && data.get('filmography', []) is list
+        && data.get('awards', []) is list
+        && (data.get('createdAt', request.time) == request.time || data.get('createdAt', existing().get('createdAt', null)) == existing().get('createdAt', null))
+        && data.get('updatedAt', request.time) == request.time;
+    }
+    
+    match /users/{userId} {
+      allow get: if isSignedIn() && (request.auth.uid == userId || isAdmin());
+      allow list: if isAdmin();
+      // Allow user themselves to create their profile, but NOT set isAdmin.
+      allow create: if (isSignedIn() && request.auth.uid == userId 
+        && incoming().keys().hasAll(['email', 'createdAt'])
+        && incoming().email == request.auth.token.email
+        && incoming().createdAt == request.time
+        && (!('isAdmin' in incoming()) || incoming().isAdmin == false || request.auth.token.email == "omergilboapc@gmail.com" || request.auth.token.email == "fastandfuriousundercoverturbo@gmail.com")) || isAdmin();
+      
+      allow update: if isSignedIn() && (
+        (request.auth.uid == userId
+          && incoming().email == existing().email
+          && (incoming().get('createdAt', existing().createdAt) == existing().createdAt)
+          && (!('isAdmin' in incoming()) || incoming().isAdmin == existing().isAdmin)
+        ) || isAdmin()
+      );
+      allow delete: if isAdmin();
+    }
+
+    match /movies/{movieId} {
+      allow read: if isSignedIn(); // All signed in users can view movies
+      allow create: if isAdmin() && isValidId(movieId) && isValidMovie(incoming());
+      allow update: if isAdmin() && isValidId(movieId) && isValidMovie(incoming());
+      allow delete: if isAdmin() && isValidId(movieId);
+    }
+
+    match /crew/{crewId} {
+      allow read: if isSignedIn(); // All signed in users can view crew
+      allow create: if isAdmin() && isValidId(crewId) && isValidCrewMember(incoming());
+      allow update: if isAdmin() && isValidId(crewId) && isValidCrewMember(incoming());
+      allow delete: if isAdmin() && isValidId(crewId);
+    }
+  }
+}

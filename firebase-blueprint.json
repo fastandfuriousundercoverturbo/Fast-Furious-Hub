@@ -1,0 +1,64 @@
+{
+  "entities": {
+    "User": {
+      "title": "User",
+      "description": "A user of the application",
+      "type": "object",
+      "properties": {
+        "email": { "type": "string" },
+        "isAdmin": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "timestamp" }
+      },
+      "required": ["email", "createdAt"]
+    },
+    "Movie": {
+      "title": "Movie",
+      "description": "A movie entry in the Fast & Furious Hub",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string" },
+        "director": { "type": "string" },
+        "year": { "type": "number" },
+        "plot": { "type": "string" },
+        "image": { "type": "string" },
+        "createdAt": { "type": "string", "format": "timestamp" },
+        "updatedAt": { "type": "string", "format": "timestamp" }
+      },
+      "required": ["title", "year", "plot", "image"]
+    },
+    "CrewMember": {
+      "title": "CrewMember",
+      "description": "A crew member or character",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "role": { "type": "string" },
+        "car": { "type": "string" },
+        "quote": { "type": "string" },
+        "image": { "type": "string" },
+        "actor": { "type": "string" },
+        "firstAppearance": { "type": "string" },
+        "relationships": { "type": "array", "items": { "type": "string" } },
+        "vehicles": { "type": "array", "items": { "type": "string" } },
+        "bio": { "type": "string" },
+        "createdAt": { "type": "string", "format": "timestamp" },
+        "updatedAt": { "type": "string", "format": "timestamp" }
+      },
+      "required": ["name", "role", "car", "quote", "image"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/User" },
+      "description": "Stores user profiles."
+    },
+    "/movies/{movieId}": {
+      "schema": { "$ref": "#/entities/Movie" },
+      "description": "Stores movie entries."
+    },
+    "/crew/{crewId}": {
+      "schema": { "$ref": "#/entities/CrewMember" },
+      "description": "Stores crew characters."
+    }
+  }
+}
